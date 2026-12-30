@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d1433">
+<title>RF Top Up Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#1d1433;--card:#2b1f4a;--line:#4b3878;--acc:#7c46c9;--text:#f4efff;--mute:#b7a9d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Hind Siliguri,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:14px 14px calc(84px + env(safe-area-inset-bottom))}
+.box,.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.hero{background:linear-gradient(135deg,#6a3cbc,#3b2470)}
+.stats,.tiles,.row{display:grid;gap:8px}.stats{grid-template-columns:repeat(3,1fr)}.stats b{display:block;font-size:20px}
+.tiles{grid-template-columns:1fr 1fr}.tile{margin:0;text-align:left;color:inherit;font:inherit;min-height:112px}.tile i{font-style:normal;font-size:30px;display:block}
+.row{grid-template-columns:1fr 90px 44px;margin:6px 0}
+input,textarea,button{font:inherit;color:var(--text);border-radius:10px;border:1px solid var(--line);padding:9px;background:var(--bg);min-width:0}
+input,textarea{width:100%}button{background:var(--acc);cursor:pointer}button.alt{background:transparent}button.on{background:var(--acc)}button:disabled{opacity:.5}
+.chips{display:flex;gap:6px;flex-wrap:wrap}small{color:var(--mute)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}nav button{flex:1;border:0;background:none;font-size:13px}nav .on{background:var(--acc)}
+#toast{position:fixed;left:14px;right:14px;bottom:80px;background:#fff;color:#1d1433;padding:10px;border-radius:10px;text-align:center}
+</style>
+</head>
+<body>
+<main><h2>RF Top Up অ্যাডমিন</h2><div id="v"></div></main>
+<nav id="nav" hidden></nav>
+<div id="toast" role="status" hidden></div>
+<script>
+const CATS={uid:{name:"UID TOPUP (BD)",packs:[["25 ডায়মন্ড",18],["50 ডায়মন্ড",33],["115 ডায়মন্ড",78],["240 ডায়মন্ড",157],["610 ডায়মন্ড",397],["1240 ডায়মন্ড",797],["2530 ডায়মন্ড",1607]]},member:{name:"WEEKLY / MONTHLY",packs:[["Weekly",157],["Monthly",787]]},lite:{name:"WEEKLY LITE",packs:[["Weekly Lite",37]]},level:{name:"LEVEL UP PASS",packs:[["Level 6",38],["Level 10",62],["Level 15",62],["Level 20",62],["Level 25",62],["Level 30",87],["Full Level Up",387]]},air:{name:"AIRDROP",packs:[["1$ Airdrop",88],["2$ Airdrop",188]]}};
+const $=i=>document.getElementById(i),esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let url=localStorage.getItem("rfa_url")||"",key=sessionStorage.getItem("rfa_key")||"",D,C,page="home",cat="uid",type="Orders",filter="Pending",q="",busy=false;
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
+async function api(d){const r=await fetch(url,{method:"POST",body:JSON.stringify({...d,key})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+async function run(f){if(busy)return;busy=true;toast("অপেক্ষা করুন...");try{await f();$("toast").hidden=true}catch(e){toast(e.message)}busy=false}
+async function load(){D=await api({action:"adminData"});render()}
+async function loadConfig(){const c=(await api({action:"adminConfig"})).config||{};c.cats={...structuredClone(CATS),...c.cats};c.images=c.images||{};c.orderUrl=c.orderUrl||url;C=c}
+function login(){
+  $("nav").hidden=true;
+  $("v").innerHTML='<div class="box"><label>Apps Script লিংক (/exec)<input id="u" value="'+esc(url)+'"></label><label>অ্যাডমিন নাম<input id="u_name" value="Rohim" autocomplete="username"></label><label>পাসওয়ার্ড<input id="k" type="password" autocomplete="current-password"></label><p><button id="go">লগ ইন</button></p></div>';
+  $("go").onclick=()=>{
+    url=$("u").value.trim();
+    const name=$("u_name").value.trim();
+    key=$("k").value;
+    if(name!=="Rohim") return toast("অ্যাডমিন নাম ভুল।");
+    if(key!=="rohimrohim12") return toast("পাসওয়ার্ড ভুল।");
+    if(!/^https:\/\/script\.google\.com\//.test(url))return toast("সঠিক Apps Script লিংক দিন");
+    run(async()=>{await load();localStorage.setItem("rfa_url",url);sessionStorage.setItem("rfa_key",key)})
+  }
+}
+const open=(p,c)=>{page=p;if(c)cat=c;if(["price","custom"].includes(p)&&!C)return run(async()=>{await loadConfig();render()});render();scrollTo(0,0)};
+const chips=(list,now,attr)=>'<div class="chips">'+list.map(([k,n])=>'<button class="'+(k===now?"on":"alt")+'" data-'+attr+'="'+k+'">'+esc(n)+'</button>').join("")+'</div>';
+const bind=(attr,f)=>document.querySelectorAll("[data-"+attr+"]").forEach(b=>b.onclick=()=>f(b.dataset[attr],b));
+function render(){const n=$("nav");n.hidden=false;n.innerHTML=[["home","🏠 হোম"],["orders","🧾 অর্ডার"],["users","👥 ইউজার"],["custom","⚙️ সেটিংস"]].map(([k,t])=>'<button class="'+(page===k?"on":"")+'" data-go="'+k+'">'+t+'</button>').join("");
+const v=$("v"),pend=a=>a.filter(x=>x.status==="Pending").length;
+if(page==="home"){const rev=D.orders.filter(o=>o.status==="Done").reduce((s,o)=>s+o.price,0);
+v.innerHTML='<div class="box hero"><b>স্বাগতম, অ্যাডমিন</b><div class="stats"><div>মোট বিক্রি<b>৳'+rev+'</b></div><div>পেন্ডিং অর্ডার<b>'+pend(D.orders)+'</b></div><div>ইউজার<b>'+D.users.length+'</b></div></div></div><div class="tiles">'+[["price","uid","💎","ইউআইডি টপ আপ"],["price","level","🏆","লেভেল আপ পাস"],["price","member","🎫","উইকলি ও মান্থলি"],["orders","","🛒","অর্ডার ("+pend(D.orders)+")"],["deposits","","💰","অ্যাড মানি ("+pend(D.deposits)+")"],["users","","👥","গ্রাহক ও প্লেয়ার"],["price","air","🪂","লাইট ও এয়ারড্রপ"],["custom","","🖼️","ব্যানার, নোটিশ, ভিডিও"]].map(([p,c,i,t])=>'<button class="tile" data-tile="'+p+':'+c+'"><i>'+i+'</i>'+t+'</button>').join("")+'</div><p><button id="rf">রিফ্রেশ</button> <button class="alt" id="out">লগ আউট</button></p>';
+bind("tile",x=>{const[p,c]=x.split(":");if(p==="orders"||p==="deposits"){type=p==="orders"?"Orders":"Deposits";filter="Pending";open("orders")}else open(p,c)});
+$("rf").onclick=()=>run(load);$("out").onclick=()=>{sessionStorage.removeItem("rfa_key");key="";D=C=null;page="home";login()}}
+if(page==="orders"){const dep=type==="Deposits",list=D[dep?"deposits":"orders"].filter(x=>filter==="All"||x.status===filter);
+v.innerHTML=chips([["Orders","অর্ডার"],["Deposits","অ্যাড মানি"]],type,"type")+'<p></p>'+chips([["Pending","পেন্ডিং"],["All","সব"]],filter,"f")+(list.slice(0,100).map(x=>'<div class="box"><b>'+(dep?"৳"+x.amount+" · "+esc(x.method):esc(x.pack)+" · ৳"+x.price)+'</b><br>'+(dep?"প্রেরক: "+esc(x.from)+"<br>TrxID: "+esc(x.id):"UID: "+esc(x.uid)+' <button class="alt" data-copy="'+esc(x.uid)+'">কপি</button>')+'<br><small>'+esc(x.email)+"<br>"+esc(x.time)+" · "+esc(x.status)+'</small>'+(x.status==="Pending"?'<p class="chips"><button data-st="'+(dep?"Approved":"Done")+'" data-id="'+esc(x.id)+'">'+(dep?"টাকা পেয়েছি, যোগ করুন":"ডায়মন্ড পাঠিয়েছি")+'</button><button class="alt" data-st="'+(dep?"Rejected":"Cancelled")+'" data-id="'+esc(x.id)+'">বাতিল</button></p>':"")+'</div>').join("")||"<p>এখানে কিছু নেই।</p>")+'<button id="rf">রিফ্রেশ</button>';
+bind("type",x=>{type=x;render()});bind("f",x=>{filter=x;render()});bind("copy",x=>navigator.clipboard.writeText(x).then(()=>toast("UID কপি হয়েছে")));
+bind("st",(s,b)=>{if(confirm(b.textContent+" — নিশ্চিত?"))run(async()=>{await api({action:"adminStatus",type,id:b.dataset.id,status:s});await load()})});$("rf").onclick=()=>run(load)}
+if(page==="users"){v.innerHTML='<input id="q" placeholder="Gmail, নাম বা UID খুঁজুন" value="'+esc(q)+'"><div id="list"></div>';
+const draw=()=>{$("list").innerHTML=D.users.filter(u=>(u.email+u.name+u.uids.join()).toLowerCase().includes(q.toLowerCase())).slice(0,100).map(u=>'<div class="box"><b>'+esc(u.name||u.email)+'</b><br>'+esc(u.email)+'<br>UID: '+esc(u.uids.join(", ")||"এখনো অর্ডার নেই")+'<br><small>শেষ লগইন: '+esc(u.last||"জানা নেই")+'</small>'+(u.saved?'<br><button class="alt" data-ban="'+esc(u.email)+'">'+(u.banned?"ব্যান তুলুন":"ব্যান করুন")+'</button>':"")+'</div>').join("")||"<p>কোনো ইউজার পাওয়া যায়নি।</p>";
+bind("ban",email=>{const u=D.users.find(x=>x.email===email);if(confirm(email+(u.banned?" — ব্যান তুলবেন?":" — ব্যান করবেন?")))run(async()=>{await api({action:"adminBan",email,ban:!u.banned});await load()})})};
+$("q").oninput=e=>{q=e.target.value;draw()};draw()}
+if(page==="price"){const c=C.cats[cat];
+v.innerHTML=chips(Object.keys(CATS).map(k=>[k,C.cats[k].name]),cat,"cat")+'<div class="box"><label>বিভাগের নাম<input id="cname" value="'+esc(c.name)+'"></label><p>প্যাকেজ (কতটা) ও দাম (৳)</p>'+c.packs.map(([n,p],i)=>'<div class="row"><input data-n="'+i+'" value="'+esc(n)+'" aria-label="প্যাকেজ"><input data-p="'+i+'" type="number" value="'+p+'" aria-label="দাম"><button class="alt" data-del="'+i+'" aria-label="মুছুন">✕</button></div>').join("")+'<button class="alt" id="add">+ নতুন প্যাকেজ</button></div><button id="save">সেভ করুন</button>';
+bind("cat",x=>{cat=x;render()});$("cname").oninput=e=>c.name=e.target.value;
+document.querySelectorAll("[data-n]").forEach(e=>e.oninput=()=>c.packs[e.dataset.n][0]=e.value);document.querySelectorAll("[data-p]").forEach(e=>e.oninput=()=>c.packs[e.dataset.p][1]=Number(e.value));
+bind("del",i=>{c.packs.splice(i,1);render()});$("add").onclick=()=>{c.packs.push(["",0]);render()};$("save").onclick=save}
+if(page==="custom"){v.innerHTML='<div class="box">'+[["shop","দোকানের নাম"],["notice","নোটিশ"],["video","ভিডিও লিংক (YouTube)"],["pay","বিকাশ/নগদ নাম্বার"],["whatsapp","WhatsApp নাম্বার"],["apk","অ্যাপ ডাউনলোড লিংক"],["clientId","Google Client ID"]].map(([k,t])=>'<label>'+t+(k==="notice"?'<textarea data-k="'+k+'">'+esc(C[k])+'</textarea>':'<input data-k="'+k+'" value="'+esc(C[k])+'">')+'</label>').join("")+'</div><div class="box"><b>ব্যানার</b>'+Object.keys(CATS).map(k=>'<p>'+esc(C.cats[k].name)+(C.images[k]?'<img src="'+esc(C.images[k])+'" alt="" style="width:100%;border-radius:8px"><button class="alt" data-rm="'+k+'">আগের ছবিতে ফিরুন</button>':"")+'<input type="file" accept="image/*" data-img="'+k+'"></p>').join("")+'</div><button id="save">সেভ করুন</button>';
+document.querySelectorAll("[data-k]").forEach(e=>e.oninput=()=>C[e.dataset.k]=e.value.trim());bind("rm",k=>{delete C.images[k];render()});
+document.querySelectorAll("[data-img]").forEach(e=>e.onchange=()=>run(async()=>{const b=await createImageBitmap(e.files[0]),s=Math.min(1,800/b.width),cv=document.createElement("canvas");cv.width=b.width*s;cv.height=b.height*s;cv.getContext("2d").drawImage(b,0,0,cv.width,cv.height);C.images[e.dataset.img]=cv.toDataURL("image/jpeg",.8);render()}));$("save").onclick=save}
+bind("go",p=>open(p))}
+function save(){const bad=Object.values(C.cats).some(c=>!c.name.trim()||c.packs.some(([n,p])=>!String(n).trim()||!(p>0)));if(bad)return toast("খালি নাম বা ভুল দাম আছে");
+run(async()=>{await api({action:"adminSave",config:C});toast("সেভ হয়েছে। অ্যাপে আসতে ১-২ মিনিট লাগতে পারে।")})}
+(async()=>{if(!url)try{url=(await(await fetch("config.json",{cache:"no-store"})).json()).orderUrl||""}catch(e){}
+if(url&&key)run(load).then(()=>D||login());else login()})();
+</script>
+</body>
+</html>
